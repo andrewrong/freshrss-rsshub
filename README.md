@@ -1,5 +1,6 @@
 # freshrss-rsshub
 
+Design and usage (Chinese): docs/reading-hub.md
 Self-hosted feed reader: FreshRSS (web UI and Google Reader API for clients such as NetNewsWire), RSSHub (turns Telegram channels, Twitter/X and other sites into feeds) and Redis (RSSHub cache).
 
 - FreshRSS: `127.0.0.1:28130` only. Reach it from devices with `tailscale serve` on the same port. RSSHub and Redis are not published; inside the compose network FreshRSS uses `http://rsshub:1200/<route>`.
