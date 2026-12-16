@@ -1,0 +1,2 @@
+# No language toolchain: this repo only holds a compose file and a one-line Dockerfile.
+[tools]

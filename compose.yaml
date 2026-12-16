@@ -1,0 +1,72 @@
+# FreshRSS + RSSHub + Redis. foreman/keeper sets CREW_SERVICE_DIR, CREW_IMAGE and CREW_SECRETS.
+# Credentials (e.g. TWITTER_AUTH_TOKEN) come from an optional env file in the secrets dir; never in this repo.
+services:
+  freshrss:
+    build: .
+    image: ${CREW_IMAGE}
+    restart: unless-stopped
+    ports:
+      # Loopback only; devices reach it through tailscale serve on the same port number.
+      - "127.0.0.1:28130:80"
+    environment:
+      - TZ=Asia/Kuala_Lumpur
+      - CRON_MIN=13,43
+    volumes:
+      - ${CREW_SERVICE_DIR}/data/freshrss:/var/www/FreshRSS/data
+      - ${CREW_SERVICE_DIR}/data/extensions:/var/www/FreshRSS/extensions
+    depends_on:
+      - rsshub
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    logging: &log
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    # The image ships cli/health.php for this.
+    healthcheck:
+      test: ["CMD", "cli/health.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  rsshub:
+    # Reached by FreshRSS as http://rsshub:1200/...; not published on the host.
+    image: diygod/rsshub:latest@sha256:54dc35b1c7f9cf08ad4089bb1a78daf8fea2e15e194b356daec2850ef2f625a9
+    restart: unless-stopped
+    env_file:
+      - path: ${CREW_SECRETS}/freshrss-rsshub.env
+        required: false
+    environment:
+      - NODE_ENV=production
+      - CACHE_TYPE=redis
+      - REDIS_URL=redis://redis:6379/
+      - CACHE_EXPIRE=600
+    depends_on:
+      - redis
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    logging: *log
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1200/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  redis:
+    image: redis:alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    mem_limit: 320m
+    cpus: 0.5
+    pids_limit: 64
+    logging: *log
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

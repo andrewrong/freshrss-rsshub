@@ -1,0 +1,21 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: validate compose
+        env:
+          CREW_IMAGE: freshrss-rsshub:ci
+          CREW_SERVICE_DIR: /srv/freshrss-rsshub
+          CREW_SECRETS: /srv/secrets
+        run: docker compose config -q
