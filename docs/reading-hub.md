@@ -34,16 +34,19 @@ flowchart LR
 | 凭据 | 可选文件 `${CREW_SECRETS}/freshrss-rsshub.env`，只传给 RSSHub（例如 `TWITTER_AUTH_TOKEN`），不提交到仓库，也不放在 compose 旁边的 `.env` |
 | 资源 | 每个服务都有内存、CPU、pids 上限，日志轮转 20m × 5 |
 | 启动 | **不手动 `docker compose up`**。合并到 main 的提交由部署工具在本机发布 |
+| 内网白名单 | FreshRSS 默认禁止抓取内网地址（防 SSRF）；compose 里设 INTERNAL_HOST_ALLOWLIST=rsshub:1200，只放行 RSSHub 容器，不要填 *。UI 对应：设置 → 管理 → 系统配置 → Internal Host Allowed list |
 | 校验 | `CREW_IMAGE=x CREW_SERVICE_DIR=/tmp/x CREW_SECRETS=/tmp/s docker compose config -q` |
 
 ## 三、刷新频率与分类
 
 FreshRSS 的定时刷新是 `CRON_MIN=13,43`，即**每 30 分钟一次**。单个订阅源的刷新间隔不能低于这个周期，只能设得更长。RSSHub 自身另有 10 分钟缓存（`CACHE_EXPIRE=600`）。
 
+刷新间隔只能按单个订阅源设置（订阅源设置 → 高级 → “不要自动刷新得比这更频繁”），分类上没有这个选项；全局默认值在 设置 → 归档。
+
 | 分类 | 收录内容 | 刷新间隔（在 FreshRSS 订阅源设置里调） | 说明 |
 | :--- | :--- | :--- | :--- |
-| 深度长文 (Blogs) | 独立博客、周刊 | 默认 30 分钟 | 只输出摘要的站点，可在订阅源设置里配置 CSS 选择器抓全文 |
-| 电报频道 (Telegram) | 公开频道 | 默认 30 分钟 | 保留正文、多图和原消息链接 |
+| 深度长文 (Blogs) | 独立博客、周刊 | 全局默认（设置 → 归档，建议 30 分钟） | 只输出摘要的站点，可在订阅源设置里配置 CSS 选择器抓全文 |
+| 电报频道 (Telegram) | 公开频道 | 全局默认（设置 → 归档，建议 30 分钟） | 保留正文、多图和原消息链接 |
 | 推特动态 (Twitter) | 关注的博主 | **2 小时或更长** | 见下方“Twitter 谨慎使用” |
 
 ### Twitter 谨慎使用
@@ -70,10 +73,11 @@ FreshRSS 的定时刷新是 `CRON_MIN=13,43`，即**每 30 分钟一次**。单�
 
 ## 六、首次启动后需手动完成的步骤
 
-1. **开启 API**：设置 → 认证 → 勾选“允许 API 访问”。设置 → 账户 → API 管理 → 单独设置一个 **API 密码**（客户端用这个密码，不用网页登录密码）。
-2. **检查 HTTPS 地址**：FreshRSS 位于 Tailscale HTTPS 之后。确认页面链接和 API 地址显示为 `https://…:28130/api/greader.php`。如果显示成 http 或本机地址，就在 FreshRSS 设置里把 base URL 改成 tailnet 的 HTTPS 地址。
-3. **绑定 NetNewsWire**：Accounts → `+` → FreshRSS。用户名填 FreshRSS 用户名，密码填 API 密码，API URL 填 `https://<tailnet 主机名>:28130/api/greader.php`。
-4. **从 Folo 迁移**：Folo 导出的 OPML 里，RSSHub 源通常写成 `rsshub://` 或公共实例 `https://rsshub.app/`，先替换成本地地址再导入（订阅管理 → 导入 / 导出）：
+1. **放行 RSSHub**：若添加 rsshub:1200 的源报“添加失败”且日志有 URL is not allowed to be resolved，确认系统配置里的 Internal Host Allowed list 含 rsshub:1200（compose 已通过 INTERNAL_HOST_ALLOWLIST 设置）。
+2. **开启 API**：设置 → 认证 → 勾选“允许 API 访问”。设置 → 账户 → API 管理 → 单独设置一个 **API 密码**（客户端用这个密码，不用网页登录密码）。
+3. **检查 HTTPS 地址**：FreshRSS 位于 Tailscale HTTPS 之后。确认页面链接和 API 地址显示为 `https://…:28130/api/greader.php`。如果显示成 http 或本机地址，就在 FreshRSS 设置里把 base URL 改成 tailnet 的 HTTPS 地址。
+4. **绑定 NetNewsWire**：Accounts → `+` → FreshRSS。用户名填 FreshRSS 用户名，密码填 API 密码，API URL 填 `https://<tailnet 主机名>:28130/api/greader.php`。
+5. **从 Folo 迁移**：Folo 导出的 OPML 里，RSSHub 源通常写成 `rsshub://` 或公共实例 `https://rsshub.app/`，先替换成本地地址再导入（订阅管理 → 导入 / 导出）：
 
    ```python
    from pathlib import Path
@@ -87,4 +91,4 @@ FreshRSS 的定时刷新是 `CRON_MIN=13,43`，即**每 30 分钟一次**。单�
    ```
 
    导入后，按第三节的建议把推特源放进单独分类，并调长刷新间隔。如果推特源较多，分批导入。
-5. **Twitter token**（可选）：把小号 token 写进 secrets 目录下的 env 文件，之后重新部署才会生效。
+6. **Twitter token**（可选）：把小号 token 写进 secrets 目录下的 env 文件，之后重新部署才会生效。
