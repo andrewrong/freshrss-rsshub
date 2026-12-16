@@ -11,6 +11,8 @@ services:
     environment:
       - TZ=Asia/Kuala_Lumpur
       - CRON_MIN=13,43
+      # FreshRSS blocks private hosts by default; allow exactly the RSSHub container (host:port), never `*`.
+      - INTERNAL_HOST_ALLOWLIST=rsshub:1200
     volumes:
       - ${CREW_SERVICE_DIR}/data/freshrss:/var/www/FreshRSS/data
       - ${CREW_SERVICE_DIR}/data/extensions:/var/www/FreshRSS/extensions
