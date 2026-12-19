@@ -11,7 +11,7 @@
 ```mermaid
 flowchart LR
     blog["博客 / 网站原生 RSS"] --> freshrss["FreshRSS (127.0.0.1:28130)"]
-    tg["Telegram 公开频道"] --> rsshub["RSSHub + Redis (仅容器内网 rsshub:1200)"]
+    tg["Telegram 公开频道"] --> rsshub["RSSHub + Redis (容器内网 rsshub:1200，宿主机 127.0.0.1:28131)"]
     tw["Twitter / X (专用小号 token)"] --> rsshub
     rsshub --> freshrss
     freshrss --> ts["tailnet-serve → Tailscale HTTPS (同端口 28130)"]
@@ -20,7 +20,8 @@ flowchart LR
 ```
 
 - **FreshRSS**：只监听 `127.0.0.1:28130`，不暴露公网。
-- **RSSHub / Redis**：不在宿主机上开放端口。FreshRSS 通过容器内网 `http://rsshub:1200/<路由>` 访问 RSSHub。
+- **RSSHub / Redis**：RSSHub 除容器地址 `rsshub:1200` 外，还监听宿主机 `127.0.0.1:28131`；Redis 没有宿主机端口。FreshRSS 通过容器内网 `http://rsshub:1200/<路由>` 访问 RSSHub，订阅源 URL 保持不变。
+- **宿主机调用**：同机进程用 `http://127.0.0.1:28131/<路由>` 按需调用；不经 Tailscale 暴露。每次调用 Twitter 路由都会消耗同一个小号的 token，所以调用方按需抓取，不要轮询。
 - **对 tailnet 设备开放**：交给本机的 `tailnet-serve` 工具按注册表在同一端口提供 HTTPS，**不手动执行 `tailscale serve`**。
 - 宿主机放在家庭宽带下，可以直连 Twitter / Telegram。家宽 IP 比机房 IP 更不容易触发推特风控。
 
