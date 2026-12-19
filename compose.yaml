@@ -35,9 +35,11 @@ services:
       start_period: 30s
 
   rsshub:
-    # Reached by FreshRSS as http://rsshub:1200/...; not published on the host.
+    # Reached by FreshRSS as http://rsshub:1200/...; loopback only on the host, for on-demand calls by host processes, no tailscale serve entry.
     image: diygod/rsshub:latest@sha256:54dc35b1c7f9cf08ad4089bb1a78daf8fea2e15e194b356daec2850ef2f625a9
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:28131:1200"
     env_file:
       - path: ${CREW_SECRETS}/freshrss-rsshub.env
         required: false
